@@ -1,10 +1,20 @@
+param([switch]$CI)
+
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
+    $rokitBin = Join-Path $HOME '.rokit/bin'
+    if (Test-Path -LiteralPath $rokitBin) {
+        $env:PATH = $rokitBin + [IO.Path]::PathSeparator + $env:PATH
+    }
     if (-not (Test-Path -LiteralPath globalTypes.d.luau) -or -not (Test-Path -LiteralPath Packages)) {
         throw 'Project is not installed. Run ./scripts/install.ps1 first.'
     }
-    & stylua src
+    if ($CI) {
+        & stylua --check src tests
+    } else {
+        & stylua src tests
+    }
     if ($LASTEXITCODE -ne 0) { throw 'StyLua formatting failed' }
     & rojo sourcemap default.project.json --output sourcemap.json
     if ($LASTEXITCODE -ne 0) { throw 'Rojo sourcemap failed' }
@@ -13,6 +23,9 @@ try {
     New-Item -ItemType Directory -Force build | Out-Null
     & rojo build default.project.json --output build/code.rbxlx
     if ($LASTEXITCODE -ne 0) { throw 'Rojo build failed' }
+    & lune run tests/run.luau
+    if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+    Write-Host 'All checks passed.'
 } finally {
     Pop-Location
 }

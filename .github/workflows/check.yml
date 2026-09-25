@@ -1,0 +1,20 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: CompeyDev/setup-rokit@v0.2.1
+        with:
+          cache: true
+      - name: Install
+        shell: pwsh
+        run: ./scripts/install.ps1
+      - name: Check
+        shell: pwsh
+        run: ./scripts/check.ps1 -CI
