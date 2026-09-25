@@ -1,19 +1,14 @@
 --!strict
 
 local ComponentController = { Name = "ComponentController" }
-local factories: { (controllers: { [string]: any }) -> any } = {
+local factories: { () -> any } = {
 	require(script.Parent.Parent.Components.Spinner),
 }
-local registry: { [string]: any } = {}
 local components: { any } = {}
-
-function ComponentController.Init(_self: any, controllers: { [string]: any })
-	registry = controllers
-end
 
 function ComponentController.Start(_self: any)
 	for _, create in factories do
-		table.insert(components, create(registry))
+		table.insert(components, create())
 	end
 end
 

@@ -533,6 +533,17 @@ if RunService:IsServer() then
 	end
 
 	local onServerEvent = function(player: Player, receivedBuffer: buffer, instances: { Instance }?)
+		local receivedInstances: any = instances
+		if receivedInstances ~= nil then
+			if type(receivedInstances) ~= "table" then
+				error("sent an invalid instance list; dropped", 0)
+			end
+			for _, value in receivedInstances do
+				if typeof(value) ~= "Instance" then
+					error("sent a non-Instance value in the instance list; dropped", 0)
+				end
+			end
+		end
 		local bytes = (playerBytes[player] or 0) + math.max(buffer.len(receivedBuffer), 800)
 		if bytes > 8_000 then
 			if RunService:IsStudio() then
@@ -615,6 +626,8 @@ if RunService:IsServer() then
 		local _success, errorMessage: string?
 		if typeof(arg1) == "buffer" then
 			_success, errorMessage = pcall(onServerEvent, player, arg1, ...)
+		elseif Settings.UseBuffers then
+			errorMessage = "sent an unbuffered packet, which skips type checks; dropped"
 		else
 			_success, errorMessage = pcall(onServerEventUnbuffered, player, arg1, ...)
 		end

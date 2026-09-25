@@ -2,45 +2,102 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local WaitFor = require(ReplicatedStorage.Packages.WaitFor)
+local Trove = require(ReplicatedStorage.Packages.Trove)
 local Types = require(script.Types)
 
 local modules: { [string]: Types.ScreenModule } = {}
 
-local UIController = { Name = "UIController" }
-local registry: { [string]: any } = {}
-local screens: { [string]: Types.Screen } = {}
-local opened: { [string]: boolean } = {}
-local pending: { any } = {}
-local destroyed = false
+local missingWarningDelay = 15
 
-function UIController.Init(_self: any, controllers: { [string]: any })
-	registry = controllers
+type Bound = {
+	Gui: ScreenGui,
+	Screen: Types.Screen,
+}
+
+local UIController = { Name = "UIController" }
+local bound: { [string]: Bound } = {}
+local opened: { [string]: boolean } = {}
+local trove = Trove.new()
+
+local context: Types.Context = {
+	Open = function(name: string)
+		UIController:Open(name)
+	end,
+	Close = function(name: string)
+		UIController:Close(name)
+	end,
+}
+
+local function unbind(name: string)
+	local current = bound[name]
+	if not current then
+		return
+	end
+	bound[name] = nil
+	opened[name] = nil
+	current.Screen:Destroy()
+end
+
+local function bind(name: string, gui: ScreenGui)
+	local module = modules[name]
+	local current = bound[name]
+	if not module or (current and current.Gui == gui) then
+		return
+	end
+	unbind(name)
+	local screen = module.new(context, gui)
+	bound[name] = { Gui = gui, Screen = screen }
+	if screen.StartsOpen then
+		UIController:Open(name)
+	else
+		screen:Close()
+	end
+end
+
+local function watch(playerGui: Instance)
+	trove:Connect(playerGui.ChildAdded, function(child: Instance)
+		if child:IsA("ScreenGui") then
+			bind(child.Name, child)
+		end
+	end)
+	trove:Connect(playerGui.ChildRemoved, function(child: Instance)
+		local current = bound[child.Name]
+		if current and current.Gui == child then
+			unbind(child.Name)
+		end
+	end)
+	for name in modules do
+		local gui = playerGui:FindFirstChild(name)
+		if gui and gui:IsA("ScreenGui") then
+			bind(name, gui)
+		end
+	end
 end
 
 function UIController.Open(_self: any, name: string)
-	local screen = screens[name]
-	if not screen or opened[name] then
+	local current = bound[name]
+	if not current or opened[name] then
 		return
 	end
-	if screen.Modal then
+	if current.Screen.Modal then
 		for otherName in opened do
-			if screens[otherName].Modal then
+			local other = bound[otherName]
+			if other and other.Screen.Modal then
 				UIController:Close(otherName)
 			end
 		end
 	end
 	opened[name] = true
-	screen:Open()
+	current.Screen:Open()
 end
 
 function UIController.Close(_self: any, name: string)
-	local screen = screens[name]
-	if not screen or not opened[name] then
+	local current = bound[name]
+	if not current or not opened[name] then
 		return
 	end
 	opened[name] = nil
-	screen:Close()
+	current.Screen:Close()
 end
 
 function UIController.IsOpen(_self: any, name: string): boolean
@@ -48,57 +105,25 @@ function UIController.IsOpen(_self: any, name: string): boolean
 end
 
 function UIController.Start(_self: any)
-	local context: Types.Context = {
-		Controllers = registry,
-		Open = function(name: string)
-			UIController:Open(name)
-		end,
-		Close = function(name: string)
-			UIController:Close(name)
-		end,
-	}
-	for name, module in modules do
-		local promise = WaitFor.Child(Players.LocalPlayer, "PlayerGui", 15)
-			:andThen(function(playerGui: Instance)
-				return WaitFor.Child(playerGui, name, 15)
-			end)
-			:andThen(function(gui: Instance)
-				if destroyed then
-					return
-				end
-				if not gui:IsA("ScreenGui") then
-					error(`{gui:GetFullName()} is a {gui.ClassName}, not a ScreenGui`)
-				end
-				gui.ResetOnSpawn = false
-				local screen = module.new(context, gui)
-				screens[name] = screen
-				if screen.StartsOpen then
-					UIController:Open(name)
-				else
-					screen:Close()
-				end
-			end)
-			:catch(function(problem: any)
+	trove:Add(task.spawn(function()
+		watch(Players.LocalPlayer:WaitForChild("PlayerGui"))
+	end))
+	trove:Add(task.delay(missingWarningDelay, function()
+		for name in modules do
+			if not bound[name] then
 				warn(
-					`[UIController] {name} screen disabled; needs a ScreenGui at PlayerGui.{name}: {tostring(
-						problem
-					)}`
+					`[UIController] Still waiting for the {name} screen: add a ScreenGui named {name} to StarterGui (it appears in PlayerGui when the character spawns)`
 				)
-			end)
-		table.insert(pending, promise)
-	end
+			end
+		end
+	end))
 end
 
 function UIController.Destroy(_self: any)
-	destroyed = true
-	for _, promise in pending do
-		promise:cancel()
+	trove:Clean()
+	for name in bound do
+		unbind(name)
 	end
-	table.clear(pending)
-	for _, screen in screens do
-		screen:Destroy()
-	end
-	table.clear(screens)
 	table.clear(opened)
 end
 

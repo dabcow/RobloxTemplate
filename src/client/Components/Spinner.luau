@@ -8,7 +8,7 @@ type Spinner = {
 	Speed: number,
 }
 
-return function(_controllers: { [string]: any })
+return function()
 	local Spinner = Component.new({ Tag = "Spinner" }) :: any
 
 	function Spinner.Construct(self: Spinner)

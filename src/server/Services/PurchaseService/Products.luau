@@ -1,6 +1,6 @@
 --!strict
 
-export type Grant = (player: Player, services: { [string]: any }) -> boolean
+export type Grant = (player: Player) -> boolean
 
 local Products: { [number]: Grant } = {}
 

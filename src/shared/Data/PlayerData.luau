@@ -16,6 +16,10 @@ PlayerData.Template = {
 	Receipts = {},
 } :: Data
 
+PlayerData.Private = table.freeze({} :: { [string]: boolean })
+
+PlayerData.Public = table.freeze({ "Cash" })
+
 local function natural(value: any): boolean
 	return type(value) == "number"
 		and value == value

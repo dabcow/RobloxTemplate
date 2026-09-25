@@ -2,25 +2,34 @@
 
 export type System = {
 	Name: string,
-	Init: ((self: any, systems: { [string]: any }) -> ())?,
-	Start: ((self: any) -> ())?,
-	Destroy: ((self: any) -> ())?,
 }
+
+type Hook = (self: any) -> ()
+
+local hooks = { "Init", "Start", "Destroy" }
 
 local Lifecycle = {}
 Lifecycle.__index = Lifecycle
 
+local function hook(system: System, name: string): Hook?
+	return (system :: any)[name]
+end
+
 function Lifecycle.new(systems: { System })
-	local byName: { [string]: any } = {}
-	for _, system in systems do
-		assert(type(system.Name) == "string" and #system.Name > 0, "System needs a Name")
-		assert(byName[system.Name] == nil, `Duplicate system: {system.Name}`)
-		byName[system.Name] = system
+	local names: { [string]: boolean } = {}
+	for index, system in systems do
+		assert(type(system) == "table", `Registry entry {index} is not a table`)
+		assert(type(system.Name) == "string" and #system.Name > 0, `Registry entry {index} needs a Name`)
+		assert(names[system.Name] == nil, `Duplicate system: {system.Name}`)
+		for _, name in hooks do
+			local value = hook(system, name)
+			assert(value == nil or type(value) == "function", `{system.Name}.{name} must be a function`)
+		end
+		names[system.Name] = true
 	end
 
 	return setmetatable({
 		_systems = table.clone(systems),
-		_byName = table.freeze(byName),
 		_initialized = {} :: { System },
 		_state = "Created",
 	}, Lifecycle)
@@ -33,7 +42,7 @@ function Lifecycle.Destroy(self: Lifecycle)
 	self._state = "Destroyed"
 	for index = #self._initialized, 1, -1 do
 		local system = self._initialized[index]
-		local destroy = system.Destroy
+		local destroy = hook(system, "Destroy")
 		if destroy then
 			local ok, message = xpcall(function()
 				destroy(system)
@@ -55,15 +64,15 @@ function Lifecycle.Start(self: Lifecycle)
 		for _, system in self._systems do
 			activeName = system.Name
 			table.insert(self._initialized, system)
-			local init = system.Init
+			local init = hook(system, "Init")
 			if init then
-				init(system, self._byName)
+				init(system)
 			end
 		end
 		phase = "Start"
 		for _, system in self._systems do
 			activeName = system.Name
-			local start = system.Start
+			local start = hook(system, "Start")
 			if start then
 				start(system)
 			end
@@ -78,7 +87,6 @@ end
 
 export type Lifecycle = typeof(setmetatable({
 	_systems = {} :: { System },
-	_byName = {} :: { [string]: any },
 	_initialized = {} :: { System },
 	_state = "Created",
 }, Lifecycle))

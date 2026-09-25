@@ -1,7 +1,6 @@
 --!strict
 
 export type Context = {
-	Controllers: { [string]: any },
 	Open: (name: string) -> (),
 	Close: (name: string) -> (),
 }

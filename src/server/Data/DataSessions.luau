@@ -1,6 +1,7 @@
 --!strict
 
-local PlayerData = require(script.Parent.PlayerData)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PlayerData = require(ReplicatedStorage.Data.PlayerData)
 
 type Signal = { Connect: (self: any, callback: () -> ()) -> any }
 type Profile = {
@@ -86,7 +87,6 @@ function DataSessions.Load(self: DataSessions, player: Player)
 		return
 	end
 	self._profiles[player] = profile
-	player:SetAttribute("Cash", profile.Data.Cash)
 	player:SetAttribute("DataLoaded", true)
 end
 
