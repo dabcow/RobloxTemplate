@@ -58,6 +58,7 @@ Copy this folder (or use it as a GitHub template repository), then:
 - **Type-checked calls between systems.** Systems require each other directly instead of through an untyped registry, so misspelt methods and wrong argument types fail the check. Circular requires are reported too.
 - **Player data replication.** A `DataController` on the client mirrors the player's data (with `PlayerData.Private` and `PlayerData.Public` to control what's sent), replacing the Cash-only attribute.
 - **UI respawn handling.** `UIController` no longer changes `ResetOnSpawn` at runtime (which duplicates GUIs on respawn); it rebinds screens when their ScreenGui is replaced and waits for late ScreenGuis instead of disabling them after 15 seconds.
+- **Client startup race.** Roblox copies StarterPlayerScripts' children in one at a time, so the client Bootstrap could run before `Registry` existed and crash. It now waits for the game to load and for all its siblings first.
 - **Tooling.** Rokit replaces the archived Aftman; Lune tests and a GitHub Actions workflow were added; the Roblox type definitions are pinned to the luau-lsp version; the scripts run in Windows PowerShell and PowerShell 7; `CLAUDE.md` imports `AGENTS.md`.
 - **Smaller fixes.** The comments rule allows short "why" comments; Packet's leftover demo static values were removed; the lifecycle checks each system's hooks at startup.
 
