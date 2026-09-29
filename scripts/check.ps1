@@ -26,7 +26,11 @@ try {
     & lune run tests/run.luau
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
     if (-not $CI) {
-        & (Join-Path $PSScriptRoot 'graph.ps1')
+        try {
+            & (Join-Path $PSScriptRoot 'graph.ps1')
+        } catch {
+            Write-Warning "Code graph not updated: $_"
+        }
     }
     Write-Host 'All checks passed.'
 } finally {

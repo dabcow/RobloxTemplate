@@ -27,7 +27,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Package type export failed' }
     & wally-package-types --sourcemap sourcemap.json ServerPackages/
     if ($LASTEXITCODE -ne 0) { throw 'Server package type export failed' }
-    & (Join-Path $PSScriptRoot 'graph.ps1')
+    try {
+        & (Join-Path $PSScriptRoot 'graph.ps1')
+    } catch {
+        Write-Warning "Code graph not built: $_"
+    }
 } finally {
     Pop-Location
 }
