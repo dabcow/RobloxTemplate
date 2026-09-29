@@ -6,7 +6,7 @@ Based on [frrazer/roblox-game-boilerplate](https://github.com/frrazer/roblox-gam
 
 ## Quick start
 
-1. Install [Rokit](https://github.com/rojo-rbx/rokit), then run `rokit self-install` once so its tools are on your `PATH`.
+1. Install [Rokit](https://github.com/rojo-rbx/rokit), then run `rokit self-install` once so its tools are on your `PATH`. Optionally install [graphify](https://github.com/Graphify-Labs/graphify) too (`uv tool install graphifyy`) so agents get a map of the code.
 2. Install the tools, packages and type definitions:
 
    ```powershell
@@ -26,7 +26,7 @@ Based on [frrazer/roblox-game-boilerplate](https://github.com/frrazer/roblox-gam
    ./scripts/check.ps1
    ```
 
-   It formats the code, type-checks it, builds it with Rojo and runs the tests. GitHub Actions runs the same check on every push.
+   It formats the code, type-checks it, builds it with Rojo, runs the tests and refreshes the code graph. GitHub Actions runs the same check (without the graph) on every push.
 
 On macOS or Linux, run the scripts with PowerShell 7 (`pwsh ./scripts/install.ps1`).
 
@@ -50,6 +50,7 @@ Copy this folder (or use it as a GitHub template repository), then:
 - **UI:** one `UIController` driving ScreenGuis authored in Studio, surviving respawns.
 - **Components:** tag-based behaviour with the Component package.
 - **Tests:** Lune tests for pure modules, run by `check.ps1`.
+- **Code graph (optional):** a [graphify](https://github.com/Graphify-Labs/graphify) knowledge graph in `graphify-out/` that agents query (`graphify explain`, `affected`, `path`, `query`) instead of reading files one by one. Plain graphify can't parse Luau types or follow Roblox requires, so `scripts/graph.ps1` converts the code with darklua and links requires through Rojo's sourcemap first. Everything runs locally with no AI calls. Open `graphify-out/graph.html` to browse it yourself.
 
 ## Changes from upstream
 
@@ -67,4 +68,4 @@ Copy this folder (or use it as a GitHub template repository), then:
 - Original boilerplate: [frrazer/roblox-game-boilerplate](https://github.com/frrazer/roblox-game-boilerplate). It has **no licence**, so check with its author before publishing this template or a game's source publicly. The `upstream` Git remote points to it.
 - `src/shared/Packet` appears to be a modified copy of Suphi Kaner's Packet module (the upstream repo doesn't credit it).
 - Packages: [sleitnick](https://github.com/Sleitnick)'s Component, Input, Signal, TableUtil, Trove and WaitFor; [ProfileStore](https://github.com/MadStudioRoblox/ProfileStore) by loleris; Promise by evaera.
-- Tools: [Rojo](https://rojo.space), [Wally](https://github.com/UpliftGames/wally), [StyLua](https://github.com/JohnnyMorganz/StyLua), [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp), [Lune](https://github.com/lune-org/lune) and [Rokit](https://github.com/rojo-rbx/rokit).
+- Tools: [Rojo](https://rojo.space), [Wally](https://github.com/UpliftGames/wally), [StyLua](https://github.com/JohnnyMorganz/StyLua), [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp), [Lune](https://github.com/lune-org/lune), [darklua](https://github.com/seaofvoices/darklua), [Rokit](https://github.com/rojo-rbx/rokit) and [graphify](https://github.com/Graphify-Labs/graphify).

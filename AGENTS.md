@@ -4,7 +4,7 @@
 
 - Do not add comments that restate what the code does. A short comment is allowed only to explain a non-obvious *why* (a Roblox quirk, a security reason, a deliberate trade-off). Luau directives such as `--!strict` are allowed.
 - Keep `--!strict` at the top of every Luau file in `src`. Run `./scripts/check.ps1` before handing off code changes.
-- Format with StyLua (tabs, 110 columns, double quotes). Never edit generated `Packages/`, `ServerPackages/`, `build/` or `sourcemap.json`.
+- Format with StyLua (tabs, 110 columns, double quotes). Never edit generated `Packages/`, `ServerPackages/`, `build/`, `graphify-out/` or `sourcemap.json`.
 
 ### Naming
 
@@ -32,21 +32,37 @@
 - This is a generic game boilerplate. Keep it game-agnostic: no genre-specific systems, assets or design decisions unless the user asks. Ask before making material design decisions.
 - Explicit user instructions take precedence.
 
+## Finding your way around
+
+`graphify-out/` holds a knowledge graph of the code: every file, function and method, which files require which, and which functions call methods in other files. Use it to orient yourself instead of reading files one by one.
+
+- **Start of a session:** read `graphify-out/GRAPH_REPORT.md`. It lists the main hubs and groups of related files.
+- **Look things up** from the project root:
+  - `graphify explain "DataService.luau"` or `graphify explain "DataService.GetData()"`: what a file or function contains, requires and is used by.
+  - `graphify affected "DataService.GetData()"`: everything that calls it. Run this before changing a function's behaviour or signature.
+  - `graphify path "PurchaseService/init.luau" "DataService.luau"`: how two parts connect.
+  - `graphify query "how are purchases saved"`: a question in plain words; it also finds the matching AGENTS.md sections.
+- Node names: files are labelled by name, with the folder for `init.luau` (`DataService.luau`, `PurchaseService/init.luau`); functions as written (`DataService.GetData()`, `Packet:Fire()`, `load()`); Wally packages by Roblox path (`ReplicatedStorage.Packages.Trove`).
+- The graph is a map, not the code: read a file before editing it. Import edges are exact. Cross-file `calls` edges are marked INFERRED because they are matched by method name, so confirm them in the code.
+- **Keeping it current:** `./scripts/check.ps1` rebuilds the graph after the tests pass (`./scripts/graph.ps1` does it on its own). **Never run `graphify update .`, `/graphify` or `graphify hook install` in this project:** plain graphify reads Luau with a Lua parser and can't follow Roblox requires, so it would replace the graph with a much worse one. `graph.ps1` converts the code to plain Lua with darklua first, then links requires using Rojo's sourcemap. It makes no AI calls.
+- The graph covers `src`, `tests`, `AGENTS.md` and `README.md`. It doesn't cover Wally packages or anything built in Studio (UI, maps); use the Roblox Studio MCP for those.
+- graphify is optional. If it isn't installed, `check.ps1` says so and carries on; search the code instead. The user can install it with `uv tool install graphifyy`.
+
 ## Setup and checks
 
-Tools are pinned in `rokit.toml`: Rojo, Wally, StyLua, wally-package-types, luau-lsp and Lune. The only prerequisite is [Rokit](https://github.com/rojo-rbx/rokit).
+Tools are pinned in `rokit.toml`: Rojo, Wally, StyLua, wally-package-types, luau-lsp, Lune and darklua. The only prerequisite is [Rokit](https://github.com/rojo-rbx/rokit); [graphify](https://github.com/Graphify-Labs/graphify) is optional (see Finding your way around).
 
 ```powershell
 ./scripts/install.ps1
 rojo serve default.project.json --address 127.0.0.1
 ```
 
-- `scripts/install.ps1` runs `rokit install`, downloads the Roblox type definitions (`globalTypes.d.luau`, Git-ignored) for the luau-lsp version pinned in `rokit.toml`, runs `wally install`, then `wally-package-types` so package types (such as `Signal.Signal<T...>`) are visible to strict code. Run it on a fresh clone, after changing `wally.toml`, and after changing a version in `rokit.toml`; never run bare `wally install`.
+- `scripts/install.ps1` runs `rokit install`, downloads the Roblox type definitions (`globalTypes.d.luau`, Git-ignored) for the luau-lsp version pinned in `rokit.toml`, runs `wally install`, then `wally-package-types` so package types (such as `Signal.Signal<T...>`) are visible to strict code, and builds the code graph if graphify is installed. Run it on a fresh clone, after changing `wally.toml`, and after changing a version in `rokit.toml`; never run bare `wally install`.
 - The scripts work in Windows PowerShell and in PowerShell 7 on macOS and Linux (`pwsh ./scripts/install.ps1`). They find the tools in `~/.rokit/bin` even if Rokit is not on `PATH`; to run `rojo serve` yourself, the user needs `rokit self-install` once so the tools are on `PATH`.
 - Connect the Rojo plugin in Studio to `localhost:34873`. Once the game has a place, add `"servePlaceIds": [<placeId>]` to `default.project.json`.
 - In Studio, enable **Game Settings > Security > Enable Studio Access to API Services** (the place must be published). Without it (or in an unpublished place), ProfileStore falls back to in-memory mock data: everything works, but data resets when Play stops, and `DataService` warns once. Live servers always have DataStore access.
 - In Play, output shows `[Game Boilerplate] Server services ready`, `Client controllers ready` and a Packet round trip. Both Bootstraps set a `Ready` attribute.
-- `./scripts/check.ps1` is the one command to run after every change. It formats `src` and `tests` with StyLua, regenerates the sourcemap, runs luau-lsp type and lint analysis on `src`, does a Rojo build, and runs the tests. Fix every error it reports and rerun it until it passes. `./scripts/check.ps1 -CI` checks formatting instead of rewriting files; GitHub Actions runs it on every push (`.github/workflows/check.yml`).
+- `./scripts/check.ps1` is the one command to run after every change. It formats `src` and `tests` with StyLua, regenerates the sourcemap, runs luau-lsp type and lint analysis on `src`, does a Rojo build, runs the tests, then rebuilds the code graph. Fix every error it reports and rerun it until it passes. `./scripts/check.ps1 -CI` checks formatting instead of rewriting files and skips the graph; GitHub Actions runs it on every push (`.github/workflows/check.yml`).
 - `rojo build` output is code-only, not a replacement for the authored place.
 
 ## Layout
@@ -59,6 +75,7 @@ rojo serve default.project.json --address 127.0.0.1
 | `Packages` | `ReplicatedStorage.Packages` | Generated Wally dependencies |
 | `ServerPackages` | `ServerScriptService.ServerPackages` | Generated server-only Wally dependencies |
 | `tests` | Not synced | Lune tests for pure modules (see Testing) |
+| `graphify-out` | Not synced | Generated, Git-ignored code graph (see Finding your way around) |
 
 - Edit code on disk; Rojo syncs it. Code lives directly in the service roots, with no Client/Server/Shared wrapper folders.
 - Rojo owns mapped folders. Unknown children at service roots are preserved. Workspace, lighting, GUI and other art are edited and saved in Studio, not on disk.

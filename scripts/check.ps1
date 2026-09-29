@@ -11,9 +11,9 @@ try {
         throw 'Project is not installed. Run ./scripts/install.ps1 first.'
     }
     if ($CI) {
-        & stylua --check src tests
+        & stylua --check src tests scripts
     } else {
-        & stylua src tests
+        & stylua src tests scripts
     }
     if ($LASTEXITCODE -ne 0) { throw 'StyLua formatting failed' }
     & rojo sourcemap default.project.json --output sourcemap.json
@@ -25,6 +25,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Rojo build failed' }
     & lune run tests/run.luau
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+    if (-not $CI) {
+        & (Join-Path $PSScriptRoot 'graph.ps1')
+    }
     Write-Host 'All checks passed.'
 } finally {
     Pop-Location
