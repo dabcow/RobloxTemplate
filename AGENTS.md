@@ -16,10 +16,10 @@
 | Public functions, methods, fields and signals | PascalCase | `DataService:GetData`, `DataService.PlayerLoaded` |
 | Private fields | `_camelCase` | `self._trove` |
 | Local variables and local functions | camelCase | `local activeSessions`, `local function refresh()` |
-| Constants | camelCase locals, or PascalCase keys in a frozen `Config` table | `local maxReceipts = 100`, `GameConfig.Name` |
+| Constants | camelCase locals, or PascalCase keys in a frozen `Config` table | `local maxReceipts = 100` |
 | Unused parameters | `_` prefix | `_self`, `_player` |
 | Packets | PascalCase verb or event name | `Buy`, `RoundStarted` |
-| Tags and attributes | PascalCase | `Spinner`, `SpinSpeed`, `DataLoaded` |
+| Tags and attributes | PascalCase | `DataLoaded` |
 | Services and packages | Local named after the service or package | `local Players = game:GetService("Players")`, `local Trove = require(...Trove)` |
 | Test files | The module's name plus `.spec.luau`, in `tests/` | `tests/RateLimit.spec.luau` |
 
@@ -61,7 +61,7 @@ rojo serve default.project.json --address 127.0.0.1
 - The scripts work in Windows PowerShell and in PowerShell 7 on macOS and Linux (`pwsh ./scripts/install.ps1`). They find the tools in `~/.rokit/bin` even if Rokit is not on `PATH`; to run `rojo serve` yourself, the user needs `rokit self-install` once so the tools are on `PATH`.
 - Connect the Rojo plugin in Studio to `localhost:34873`. Once the game has a place, add `"servePlaceIds": [<placeId>]` to `default.project.json`.
 - In Studio, enable **Game Settings > Security > Enable Studio Access to API Services** (the place must be published). Without it (or in an unpublished place), ProfileStore falls back to in-memory mock data: everything works, but data resets when Play stops, and `DataService` warns once. Live servers always have DataStore access.
-- In Play, output shows `[Game Boilerplate] Server services ready`, `Client controllers ready` and a Packet round trip. Both Bootstraps set a `Ready` attribute.
+- Both Bootstraps set a `Ready` attribute once startup succeeds.
 - `./scripts/check.ps1` is the one command to run after every change. It formats `src` and `tests` with StyLua, regenerates the sourcemap, runs luau-lsp type and lint analysis on `src`, does a Rojo build, runs the tests, then rebuilds the code graph. Fix every error it reports and rerun it until it passes. `./scripts/check.ps1 -CI` checks formatting instead of rewriting files and skips the graph; GitHub Actions runs it on every push (`.github/workflows/check.yml`).
 - `rojo build` output is code-only, not a replacement for the authored place.
 
@@ -70,8 +70,8 @@ rojo serve default.project.json --address 127.0.0.1
 | Files | Studio destination | Contents |
 | --- | --- | --- |
 | `src/server` | `ServerScriptService` | `Bootstrap.server.luau`, `Registry.luau`, `Services/`, `Data/`, `Components/` (create when needed) |
-| `src/client` | `StarterPlayer.StarterPlayerScripts` | `Bootstrap.client.luau`, `Registry.luau`, `Controllers/`, `Components/` |
-| `src/shared` | `ReplicatedStorage` | `Lifecycle`, `Packet/`, `Packets`, `Config/`, `Data/`, `Utils/` |
+| `src/client` | `StarterPlayer.StarterPlayerScripts` | `Bootstrap.client.luau`, `Registry.luau`, `Controllers/`, `Components/` (create when needed) |
+| `src/shared` | `ReplicatedStorage` | `Lifecycle`, `Packet/`, `Packets`, `Data/`, `Utils/`, `Config/` (create when needed) |
 | `Packages` | `ReplicatedStorage.Packages` | Generated Wally dependencies |
 | `ServerPackages` | `ServerScriptService.ServerPackages` | Generated server-only Wally dependencies |
 | `tests` | Not synced | Lune tests for pure modules (see Testing) |
@@ -310,7 +310,7 @@ Use a component for behaviour attached to many tagged instances (doors, pickups,
 
 - Put client components in `src/client/Components` and server components in `src/server/Components`. Add the module's `require` to the `factories` list in `ComponentController` or `ComponentService`.
 - A component module returns a factory `function()` that creates and returns the class. The loader calls it in `Start`, so requiring the module has no side effects. Components use systems by requiring them at the top of the module.
-- Cast the class to `any` and type `self` explicitly, because the package's inferred types do not work in strict mode. `src/client/Components/Spinner.luau` is the example: tag a part `Spinner` and optionally set a `SpinSpeed` attribute (degrees per second).
+- Cast the class to `any` and type `self` explicitly, because the package's inferred types do not work in strict mode.
 - Use `Construct` for setup, `Start` for connections, `Stop` for cleanup, and `HeartbeatUpdate`/`RenderSteppedUpdate` for per-frame work. Components start only under `workspace` and `Players` unless `Ancestors` is given.
 - Server components own authoritative behaviour; client components are presentation only. Destroying the class stops tag tracking but does not stop already running instances, so it is suitable only at shutdown.
 

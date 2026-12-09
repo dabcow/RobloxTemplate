@@ -1,9 +1,7 @@
 --!strict
 
 local ComponentController = { Name = "ComponentController" }
-local factories: { () -> any } = {
-	require(script.Parent.Parent.Components.Spinner),
-}
+local factories: { () -> any } = {}
 local components: { any } = {}
 
 function ComponentController.Start(_self: any)

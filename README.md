@@ -36,7 +36,7 @@ On macOS or Linux, run the scripts with PowerShell 7 (`pwsh ./scripts/install.ps
 
 Copy this folder (or use it as a GitHub template repository), then:
 
-1. Rename the game in `src/shared/Config/GameConfig.luau` and `default.project.json`.
+1. Rename the game in `default.project.json`.
 2. Once the game has a place, add `"servePlaceIds": [<placeId>]` to `default.project.json`.
 3. Build UI in Studio (with the Roblox Studio MCP if you use an agent) and save the place; UI isn't synced from disk.
 
