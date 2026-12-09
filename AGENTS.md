@@ -18,12 +18,12 @@
 | Local variables and local functions | camelCase | `local activeSessions`, `local function refresh()` |
 | Constants | camelCase locals, or PascalCase keys in a frozen `Config` table | `local maxReceipts = 100` |
 | Unused parameters | `_` prefix | `_self`, `_player` |
-| Packets | PascalCase verb or event name | `Buy`, `RoundStarted` |
+| Packets | PascalCase verb or event name | `PlayerDataReady`, `PlayerDataChanged` |
 | Tags and attributes | PascalCase | `DataLoaded` |
 | Services and packages | Local named after the service or package | `local Players = game:GetService("Players")`, `local Trove = require(...Trove)` |
 | Test files | The module's name plus `.spec.luau`, in `tests/` | `tests/RateLimit.spec.luau` |
 
-- Name things for what they are, not how they are used: `Catalog`, not `ShopHelper`.
+- Name things for what they are, not how they are used: `Replication`, not `DataHelper`.
 - Avoid abbreviations except universally understood ones (`id`, `ui`, `dt`).
 - Booleans read as questions: `isOpen`, `hasLoaded`.
 
@@ -95,7 +95,7 @@ A system is a service (server) or controller (client): a ModuleScript table run 
 
 Make a new service when a feature has all of:
 
-- its own state that other code should change only through its methods (a shop's stock, a round's timer, a player's inventory),
+- its own state that other code should change only through its methods,
 - its own lifetime: connections, per-player setup and cleanup, or timers,
 - its own requests from clients.
 
@@ -112,70 +112,24 @@ If a system's methods start being about two unrelated things, or other systems k
 
 ### Structuring a system across files
 
-Keep each system's concerns in separate files. Once a system has more than one concern (or its file passes about 300 lines), turn it into a folder. Rojo maps a folder containing `init.luau` to a single ModuleScript with the other files as its children, so `require(script.Parent.ShopService)` does not change.
+Keep each system's concerns in separate files. Once a system has more than one concern (or its file passes about 300 lines), turn it into a folder. Rojo maps a folder containing `init.luau` to a single ModuleScript with the other files as its children, so `require(script.Parent.ExampleService)` does not change.
 
 ```text
-src/server/Services/ShopService/
+src/server/Services/ExampleService/
 	init.luau
-	Catalog.luau
-	Purchasing.luau
+	Rules.luau
 	Types.luau
-src/client/Controllers/CameraController/
-	init.luau
-	Modes.luau
-	Smoothing.luau
 ```
 
 | File | Role |
 | --- | --- |
 | `init.luau` | The only file with `Name`, `Init`, `Start` and `Destroy`, and the only one in `Registry.luau`. Owns the system's state, connections and packet handlers, and routes each request to a child module. |
-| Child modules (`Catalog`, `Purchasing`, `Modes`, ...) | One concern each. Plain modules: no lifecycle, no connections or state at module level, never registered. They receive the player and state as arguments and may require other systems. |
+| Child modules (`Rules`, ...) | One concern each. Plain modules: no lifecycle, no connections or state at module level, never registered. They receive the player and state as arguments and may require other systems. |
 | `Types.luau` | Types shared between the system's files. |
 
-- Only `init.luau` wires children together. Children may require `Types`, pure siblings such as `Catalog`, and other systems, but never their own `init.luau` and never in a cycle.
+- Only `init.luau` wires children together. Children may require `Types`, pure siblings and other systems, but never their own `init.luau` and never in a cycle.
 - Split by responsibility, not by line count: data lookup, validation and mutation, networking, and presentation belong in different files.
-- Non-UI controllers follow the same pattern, for example `CameraController/init.luau` with `Modes.luau` and `Smoothing.luau`.
-
-```lua
---!strict
-
-local Catalog = require(script.Parent.Catalog)
-local DataService = require(script.Parent.Parent.DataService)
-
-local Purchasing = {}
-
-function Purchasing.Buy(player: Player, itemId: string): boolean
-	local item = Catalog.Get(itemId)
-	if not item then
-		return false
-	end
-	return DataService:AdjustCash(player, -item.Price)
-end
-
-return Purchasing
-```
-
-```lua
---!strict
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Packets = require(ReplicatedStorage.Packets)
-local Purchasing = require(script.Purchasing)
-
-local ShopService = { Name = "ShopService" }
-
-function ShopService.Start(_self: any)
-	Packets.Buy.OnServerInvoke = function(player: Player, itemId: string)
-		return Purchasing.Buy(player, itemId)
-	end
-end
-
-function ShopService.Destroy(_self: any)
-	Packets.Buy.OnServerInvoke = nil
-end
-
-return ShopService
-```
+- Controllers follow the same pattern.
 
 ### UI
 
@@ -204,20 +158,20 @@ local DataService = require(script.Parent.DataService)
 local ExampleService = { Name = "ExampleService" }
 
 function ExampleService.Start(_self: any)
-	Packets.GetCash.OnServerInvoke = function(player: Player)
+	Packets.GetLastSeen.OnServerInvoke = function(player: Player)
 		local data = DataService:GetData(player)
-		return if data then data.Cash else 0
+		return if data then data.LastSeenAt else 0
 	end
 end
 
 function ExampleService.Destroy(_self: any)
-	Packets.GetCash.OnServerInvoke = nil
+	Packets.GetLastSeen.OnServerInvoke = nil
 end
 
 return ExampleService
 ```
 
-The matching packet in `Packets.luau` would be `GetCash = Packet("GetCash"):Response(Packet.NumberF64):RateLimit(5, 1)`, and a controller calls it with `local cash = Packets.GetCash:Fire()`. (For the player's own data, prefer `DataController`, which already has it.)
+The matching packet in `Packets.luau` would be `GetLastSeen = Packet("GetLastSeen"):Response(Packet.NumberF64):RateLimit(5, 1)`, and a controller calls it with `local lastSeen = Packets.GetLastSeen:Fire()`. (For the player's own data, prefer `DataController`, which already has it.)
 
 ### Lifecycle rules
 
@@ -291,7 +245,7 @@ Promise, Symbol and Signal also arrive as dependencies of Component and WaitFor.
 - Services bind `OnServerEvent`/`OnServerInvoke` in `Start` and clear them in `Destroy`.
 - **What the server can trust:** Packet decodes every client message using the declared types, so each argument arrives as its declared type (a `Packet.String` argument is always a string). The values are still chosen by the client: check numbers for NaN, infinity and range, check string lengths and that IDs exist, and expect `Packet.Instance`, `Packet.EnumItem` and `Static` arguments to be nil. Never set `Packet.Settings.UseBuffers` to false: the unbuffered path skips type checks, so the server drops it.
 - Don't declare `Packet.Any` arguments on packets the client sends: `Any` accepts any shape. Use it only for data the server sends, such as `PlayerDataLoaded`.
-- Rate limit every packet the client sends to the server by chaining `:RateLimit(count, window)`, allowing `count` calls per `window` seconds per player: `Buy = Packet("Buy", Packet.String):Response(Packet.Boolean8):RateLimit(5, 1)`. The server drops excess calls before they reach handlers (warning in Studio). A dropped request gets no reply, so the client's `Fire` returns `ResponseTimeoutValue` after `ResponseTimeout`; debounce buttons on the client so normal use never hits the limit. Packets only the server fires (such as `PlayerDataChanged`) need no rate limit, because nothing on the server listens to them.
+- Rate limit every packet the client sends to the server by chaining `:RateLimit(count, window)`, allowing `count` calls per `window` seconds per player: `Example = Packet("Example", Packet.String):Response(Packet.Boolean8):RateLimit(5, 1)`. The server drops excess calls before they reach handlers (warning in Studio). A dropped request gets no reply, so the client's `Fire` returns `ResponseTimeoutValue` after `ResponseTimeout`; debounce buttons on the client so normal use never hits the limit. Packets only the server fires (such as `PlayerDataChanged`) need no rate limit, because nothing on the server listens to them.
 - For limits that are not per packet (per action, per target, shared across packets), use `Utils/RateLimit` directly: `local limiter = RateLimit.new(3, 10)`, then `limiter:Allow(player)`. Call `limiter:Remove(player)` when the player leaves.
 - Prefer Packet over RemoteEvents and RemoteFunctions. Player data reaches its owner automatically (see Player data); use player attributes for simple values every client should see.
 
@@ -300,10 +254,10 @@ Promise, Symbol and Signal also arrive as dependencies of Component and WaitFor.
 - **Schema:** `src/shared/Data/PlayerData.luau` holds the `Data` type, `Template`, `Validate`, `Migrate`, `Private` and `Public`. When adding a field, update `Data`, `Template` and `Validate` together, and add it to `Private` or `Public` if needed. Add an explicit migration before changing `SchemaVersion`. Never reset progress for invalid data.
 - Only `DataService` touches ProfileStore.
 - **Reading on the server:** `DataService:GetData(player)` returns the live data table, or nil if it isn't loaded. Check for nil in every handler, and never keep the table across a yield.
-- **Changing:** use `DataService:Update(player, function(data) ... end)`, which returns false if the data isn't loaded. The change is sent to the client straight away, so it arrives before any reply you send afterwards. Use `DataService:AdjustCash(player, amount)` for cash. The callback must not yield. Changes made directly to the `GetData` table are also sent, within 0.1 seconds, but may arrive after a reply sent in the same frame.
+- **Changing:** use `DataService:Update(player, function(data) ... end)`, which returns false if the data isn't loaded. The change is sent to the client straight away, so it arrives before any reply you send afterwards. The callback must not yield. Before adding to a number, reject NaN, infinity and fractions, and refuse a result below zero or above 2^53 - 1. Changes made directly to the `GetData` table are also sent, within 0.1 seconds, but may arrive after a reply sent in the same frame.
 - **Saving is automatic:** ProfileStore saves every 5 minutes and when the player leaves or the server shuts down. Don't save after each change: every save is a DataStore write, and a server only gets about 60 + 10 × players writes per minute. Call `DataService:RequestSave(player)` only after rare, valuable events (a trade, a large reward), never per action. Purchases handle their own saving.
 - **What the client sees:** every top-level field is sent to its own player, except fields listed in `PlayerData.Private` (use it for secrets such as anti-cheat flags). Private fields are nil on the client even though the `Data` type lists them. Fields listed in `PlayerData.Public` are also copied to Player attributes, so every client can see them (leaderboards, name tags); they must be numbers, strings or booleans.
-- **On the client:** `DataController:GetData()` returns a frozen copy of the player's data, or nil until it arrives. `DataController:Observe("Cash", function(value, previous) ... end)` calls back right away if the data has arrived and again on every change; it returns a function that disconnects, which you can pass to `trove:Add`. `DataController.Changed` fires `(key, value, previous)` for every change. Never modify client data (it is frozen and will error); ask the server through a packet.
+- **On the client:** `DataController:GetData()` returns a frozen copy of the player's data, or nil until it arrives. `DataController:Observe("LastSeenAt", function(value, previous) ... end)` calls back right away if the data has arrived and again on every change; it returns a function that disconnects, which you can pass to `trove:Add`. `DataController.Changed` fires `(key, value, previous)` for every change. Never modify client data (it is frozen and will error); ask the server through a packet.
 - For per-player setup, connect to `DataService.PlayerLoaded(player, data)` in `Start`, not `Players.PlayerAdded` (which fires before data exists). Loading always yields, so every service that connects in `Start` sees every player, including those already in the server.
 - For per-player cleanup, connect to `DataService.PlayerReleasing(player, data)`. It fires just before the session is saved and released, on leave and on shutdown. Write final state into `data` there, without yielding. `DataService` is registered first, so it is destroyed last; do not disconnect `PlayerLoaded`/`PlayerReleasing` connections in your own `Destroy`, or the shutdown release will miss you.
 - The server sets the `DataLoaded` attribute on each player once their data has loaded.
@@ -313,7 +267,7 @@ Promise, Symbol and Signal also arrive as dependencies of Component and WaitFor.
 `PurchaseService` owns `MarketplaceService.ProcessReceipt`. Nothing else may set it; Roblox allows only one handler.
 
 - **Adding a developer product:** add `[productId] = function(player): boolean` to `src/server/Services/PurchaseService/Products.luau`, requiring what the grant needs at the top of that file (`local DataService = require(script.Parent.Parent.DataService)`). Return `true` once the reward is granted, `false` to have Roblox retry later.
-- **Grants change only the player's profile data** (through `DataService`), such as `DataService:AdjustCash(player, 500)`. The receipt ID is recorded in the same profile (`Receipts`), and the purchase is confirmed only after one save contains both, so a crash cannot grant twice or lose a paid reward. Rewards outside the profile (server-wide effects) are not protected this way; ask the user before adding them.
+- **Grants change only the player's profile data**, through `DataService:Update`. The receipt ID is recorded in the same profile (`Receipts`), and the purchase is confirmed only after one save contains both, so a crash cannot grant twice or lose a paid reward. Rewards outside the profile (server-wide effects) are not protected this way; ask the user before adding them.
 - Grants must not yield, prompt or wait on the player: the receipt is recorded right after the grant returns, and a yield would let a save capture the reward without it. If the player has left or their data is not loaded, the purchase stays pending and Roblox retries it when they next join.
 - Prompt purchases from the client with `MarketplaceService:PromptProductPurchase(player, productId)`; never grant from a client request.
 - Game passes are not receipts: check ownership with `MarketplaceService:UserOwnsGamePassAsync` on the server (and on `PromptGamePassPurchaseFinished`), not in `Products`.

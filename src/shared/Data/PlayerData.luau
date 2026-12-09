@@ -2,7 +2,6 @@
 
 export type Data = {
 	SchemaVersion: number,
-	Cash: number,
 	LastSeenAt: number,
 	Receipts: { [string]: number },
 }
@@ -11,14 +10,13 @@ local PlayerData = {}
 
 PlayerData.Template = {
 	SchemaVersion = 1,
-	Cash = 0,
 	LastSeenAt = 0,
 	Receipts = {},
 } :: Data
 
 PlayerData.Private = table.freeze({} :: { [string]: boolean })
 
-PlayerData.Public = table.freeze({ "Cash" })
+PlayerData.Public = table.freeze({} :: { string })
 
 local function natural(value: any): boolean
 	return type(value) == "number"
@@ -32,7 +30,7 @@ function PlayerData.Validate(data: any): boolean
 	if type(data) ~= "table" or (data.SchemaVersion ~= nil and data.SchemaVersion ~= 1) then
 		return false
 	end
-	for _, key in { "Cash", "LastSeenAt" } do
+	for _, key in { "LastSeenAt" } do
 		if data[key] ~= nil and not natural(data[key]) then
 			return false
 		end

@@ -159,23 +159,6 @@ function DataService.WaitForSave(_self: any, player: Player, saved: (any) -> boo
 	return if activeSessions then activeSessions:WaitForSave(player, saved) else false
 end
 
-function DataService.AdjustCash(_self: any, player: Player, amount: number): boolean
-	if amount ~= amount or math.abs(amount) == math.huge or amount % 1 ~= 0 then
-		return false
-	end
-	local data = DataService:GetData(player)
-	if not data then
-		return false
-	end
-	local nextBalance = data.Cash + amount
-	if nextBalance < 0 or nextBalance > 9007199254740991 then
-		return false
-	end
-	return DataService:Update(player, function(current)
-		current.Cash = nextBalance
-	end)
-end
-
 function DataService.Destroy(_self: any)
 	stopped = true
 	trove:Clean()
