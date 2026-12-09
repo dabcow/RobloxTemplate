@@ -41,6 +41,22 @@ Copy this folder (or use it as a GitHub template repository), then:
 
 To pull later template fixes into a game, add this repository as a `template` remote, then merge or cherry-pick `template/main`. Game code never goes into this repository.
 
+## Moving an existing game to the slim template
+
+Games started before December 2026 still carry the old UI framework, the Cash currency, the demo code and the old agent rules. To move one over:
+
+1. Update your copy of this repository: `git pull`.
+2. In the game's folder, with nothing uncommitted, run the script from this repository:
+
+   ```powershell
+   ..\RobloxTemplate\scripts\adopt-slim-template.ps1
+   ```
+
+3. Resolve any conflicts it lists (usually `AGENTS.md`, if the game edited it).
+4. Run `./scripts/check.ps1`, then `git commit`. To back out instead, run `git merge --abort`.
+
+The script merges without committing. It removes the optional pieces (`UIController`, `AppController`, `GameService`, `GameConfig`, `Spinner`, the `Ping` packet) only where the game never changed or used them, and keeps the rest as the game's own code. It never touches the game's player data schema, `DataService` or their tests, so Cash stays wherever a game has it. It also keeps the game's own `README.md` and `HANDOFF.md`.
+
 ## What's inside
 
 - **Lifecycle:** services (server) and controllers (client) with `Init`, `Start` and `Destroy`, started in registry order and shut down in reverse.
