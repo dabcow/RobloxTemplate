@@ -29,7 +29,9 @@
 
 ## Scope
 
-- This is a generic game boilerplate. Keep it game-agnostic: no genre-specific systems, assets or design decisions unless the user asks. Ask before making material design decisions.
+- This file covers technical plumbing only: tooling, layout, lifecycle, networking, player data, purchases and tests. It sets no rules for a game's genre, mechanics, economy, art direction, UI or feel. Design those for the game at hand; do not carry a look, feel or feature set over from the template or from another game built on it.
+- Names in the examples below are placeholders, not suggested features.
+- The template repository itself stays plumbing-only. Game features go in the game's own repository.
 - Explicit user instructions take precedence.
 
 ## Finding your way around
@@ -195,7 +197,7 @@ The matching packet in `Packets.luau` would be `GetLastSeen = Packet("GetLastSee
 
 ### Components
 
-Use a component for behaviour attached to many tagged instances (doors, pickups, hazards, spinners). Use a system for game-wide state. Components use the Component package and CollectionService tags.
+Use a component for behaviour attached to many tagged instances. Use a system for game-wide state. Components use the Component package and CollectionService tags.
 
 - Put client components in `src/client/Components` and server components in `src/server/Components`. Add the module's `require` to the `factories` list in `ComponentController` or `ComponentService`.
 - A component module returns a factory `function()` that creates and returns the class. The loader calls it in `Start`, so requiring the module has no side effects. Components use systems by requiring them at the top of the module.
@@ -209,16 +211,16 @@ Use a component for behaviour attached to many tagged instances (doors, pickups,
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Component = require(ReplicatedStorage.Packages.Component)
 
-type Door = { Instance: Instance }
+type Example = { Instance: Instance }
 
 return function()
-	local Door = Component.new({ Tag = "Door" }) :: any
+	local Example = Component.new({ Tag = "Example" }) :: any
 
-	function Door.Start(self: Door) end
+	function Example.Start(self: Example) end
 
-	function Door.Stop(self: Door) end
+	function Example.Stop(self: Example) end
 
-	return Door
+	return Example
 end
 ```
 

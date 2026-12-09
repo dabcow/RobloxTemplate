@@ -2,7 +2,7 @@
 
 A starting point for Roblox games built with AI coding agents: Rojo, strict Luau, safe player data and purchases, typed networking, and one command that checks everything.
 
-Based on [frrazer/roblox-game-boilerplate](https://github.com/frrazer/roblox-game-boilerplate), with the fixes listed below.
+Based on [frrazer/roblox-game-boilerplate](https://github.com/frrazer/roblox-game-boilerplate). It provides plumbing only and makes no decisions about a game's design, look or UI.
 
 ## Quick start
 
@@ -39,6 +39,8 @@ Copy this folder (or use it as a GitHub template repository), then:
 1. Rename the game in `default.project.json`.
 2. Once the game has a place, add `"servePlaceIds": [<placeId>]` to `default.project.json`.
 
+To pull later template fixes into a game, add this repository as a `template` remote, then merge or cherry-pick `template/main`. Game code never goes into this repository.
+
 ## What's inside
 
 - **Lifecycle:** services (server) and controllers (client) with `Init`, `Start` and `Destroy`, started in registry order and shut down in reverse.
@@ -49,16 +51,6 @@ Copy this folder (or use it as a GitHub template repository), then:
 - **Components:** tag-based behaviour with the Component package.
 - **Tests:** Lune tests for pure modules, run by `check.ps1`.
 - **Code graph (optional):** a [graphify](https://github.com/Graphify-Labs/graphify) knowledge graph in `graphify-out/` that agents query (`graphify explain`, `affected`, `path`, `query`) instead of reading files one by one. Plain graphify can't parse Luau types or follow Roblox requires, so `scripts/graph.ps1` converts the code with darklua and links requires through Rojo's sourcemap first. Everything runs locally with no AI calls. Open `graphify-out/graph.html` to browse it yourself.
-
-## Changes from upstream
-
-- **No DataStore write per currency change.** `AdjustCash` used to force a save on every call; saves are now left to ProfileStore's autosave, which avoids exhausting the server's write budget.
-- **Server enforces packet types.** The server used to accept an unbuffered path that skipped the declared types entirely, plus non-Instance values where Instances were declared. Both are now rejected.
-- **Type-checked calls between systems.** Systems require each other directly instead of through an untyped registry, so misspelt methods and wrong argument types fail the check. Circular requires are reported too.
-- **Player data replication.** A `DataController` on the client mirrors the player's data (with `PlayerData.Private` and `PlayerData.Public` to control what's sent), replacing the Cash-only attribute.
-- **Client startup race.** Roblox copies StarterPlayerScripts' children in one at a time, so the client Bootstrap could run before `Registry` existed and crash. It now waits for the game to load and for all its siblings first.
-- **Tooling.** Rokit replaces the archived Aftman; Lune tests and a GitHub Actions workflow were added; the Roblox type definitions are pinned to the luau-lsp version; the scripts run in Windows PowerShell and PowerShell 7; `CLAUDE.md` imports `AGENTS.md`.
-- **Smaller fixes.** The comments rule allows short "why" comments; Packet's leftover demo static values were removed; the lifecycle checks each system's hooks at startup.
 
 ## Credits and licence
 
