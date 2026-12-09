@@ -38,7 +38,6 @@ Copy this folder (or use it as a GitHub template repository), then:
 
 1. Rename the game in `default.project.json`.
 2. Once the game has a place, add `"servePlaceIds": [<placeId>]` to `default.project.json`.
-3. Build UI in Studio (with the Roblox Studio MCP if you use an agent) and save the place; UI isn't synced from disk.
 
 ## What's inside
 
@@ -47,7 +46,6 @@ Copy this folder (or use it as a GitHub template repository), then:
 - **Data replication:** each player's data reaches their client automatically (`DataController:GetData()` and `:Observe(key, callback)`); chosen fields become Player attributes for everyone to see.
 - **Purchases:** developer product receipts recorded in the profile and confirmed only after a save, so rewards are never lost or granted twice.
 - **Networking:** a buffer-based Packet module with declared argument types checked on the server, and per-packet rate limits.
-- **UI:** one `UIController` driving ScreenGuis authored in Studio, surviving respawns.
 - **Components:** tag-based behaviour with the Component package.
 - **Tests:** Lune tests for pure modules, run by `check.ps1`.
 - **Code graph (optional):** a [graphify](https://github.com/Graphify-Labs/graphify) knowledge graph in `graphify-out/` that agents query (`graphify explain`, `affected`, `path`, `query`) instead of reading files one by one. Plain graphify can't parse Luau types or follow Roblox requires, so `scripts/graph.ps1` converts the code with darklua and links requires through Rojo's sourcemap first. Everything runs locally with no AI calls. Open `graphify-out/graph.html` to browse it yourself.
@@ -58,7 +56,6 @@ Copy this folder (or use it as a GitHub template repository), then:
 - **Server enforces packet types.** The server used to accept an unbuffered path that skipped the declared types entirely, plus non-Instance values where Instances were declared. Both are now rejected.
 - **Type-checked calls between systems.** Systems require each other directly instead of through an untyped registry, so misspelt methods and wrong argument types fail the check. Circular requires are reported too.
 - **Player data replication.** A `DataController` on the client mirrors the player's data (with `PlayerData.Private` and `PlayerData.Public` to control what's sent), replacing the Cash-only attribute.
-- **UI respawn handling.** `UIController` no longer changes `ResetOnSpawn` at runtime (which duplicates GUIs on respawn); it rebinds screens when their ScreenGui is replaced and waits for late ScreenGuis instead of disabling them after 15 seconds.
 - **Client startup race.** Roblox copies StarterPlayerScripts' children in one at a time, so the client Bootstrap could run before `Registry` existed and crash. It now waits for the game to load and for all its siblings first.
 - **Tooling.** Rokit replaces the archived Aftman; Lune tests and a GitHub Actions workflow were added; the Roblox type definitions are pinned to the luau-lsp version; the scripts run in Windows PowerShell and PowerShell 7; `CLAUDE.md` imports `AGENTS.md`.
 - **Smaller fixes.** The comments rule allows short "why" comments; Packet's leftover demo static values were removed; the lifecycle checks each system's hooks at startup.

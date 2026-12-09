@@ -11,8 +11,8 @@
 | Thing | Convention | Example |
 | --- | --- | --- |
 | Files, modules, folders | PascalCase, matching the returned table | `PurchaseService.luau`, `RateLimit.luau` |
-| Services and controllers | PascalCase ending in `Service` or `Controller`; `Name` matches the file | `DataService`, `UIController` |
-| Types | PascalCase; export shared ones with `export type` | `PlayerData.Data`, `Types.Screen` |
+| Services and controllers | PascalCase ending in `Service` or `Controller`; `Name` matches the file | `DataService`, `DataController` |
+| Types | PascalCase; export shared ones with `export type` | `PlayerData.Data`, `Lifecycle.System` |
 | Public functions, methods, fields and signals | PascalCase | `DataService:GetData`, `DataService.PlayerLoaded` |
 | Private fields | `_camelCase` | `self._trove` |
 | Local variables and local functions | camelCase | `local activeSessions`, `local function refresh()` |
@@ -25,7 +25,7 @@
 
 - Name things for what they are, not how they are used: `Catalog`, not `ShopHelper`.
 - Avoid abbreviations except universally understood ones (`id`, `ui`, `dt`).
-- Booleans read as questions: `isOpen`, `hasLoaded`, `StartsOpen`.
+- Booleans read as questions: `isOpen`, `hasLoaded`.
 
 ## Scope
 
@@ -78,7 +78,7 @@ rojo serve default.project.json --address 127.0.0.1
 | `graphify-out` | Not synced | Generated, Git-ignored code graph (see Finding your way around) |
 
 - Edit code on disk; Rojo syncs it. Code lives directly in the service roots, with no Client/Server/Shared wrapper folders.
-- Rojo owns mapped folders. Unknown children at service roots are preserved. Workspace, lighting, GUI and other art are edited and saved in Studio, not on disk.
+- Rojo owns mapped folders. Unknown children at service roots are preserved. Anything authored in Studio (workspace, lighting, StarterGui) is saved in the place file, not on disk.
 - Server-only code (secrets, rules, data handling) belongs in `src/server`. Everything in `src/shared` is visible to clients.
 - Put tunable constants in `src/shared/Config` as frozen tables, or in server modules if clients must not see them.
 - Put pure logic in plain modules (such as `src/server/Data`) with no service dependencies, and test it (see Testing).
@@ -99,7 +99,7 @@ Make a new service when a feature has all of:
 - its own lifetime: connections, per-player setup and cleanup, or timers,
 - its own requests from clients.
 
-On the client, all UI belongs to one `UIController`, with one child module per screen (see UI below). Make a separate controller only for non-UI client behaviour with its own state and per-frame work: `CameraController`, `VehicleController`, `PlacementController`. Screens use those controllers by requiring them.
+On the client, make a controller for behaviour with its own state and lifetime, such as input, camera or a UI layer.
 
 Do not make a system for:
 
@@ -179,79 +179,14 @@ return ShopService
 
 ### UI
 
-`UIController` (`src/client/Controllers/UIController`) owns every screen. It ships with no screens; its `modules` table is empty.
+How a game builds its UI is that game's decision: authored in Studio, built in code, a UI library, in-world SurfaceGuis and BillboardGuis, or a mix. The template ships no UI framework. These points hold whichever way is chosen:
 
-**Build UI in Studio, not in code.** Prefer ScreenGuis authored in StarterGui, with code finding and driving them. Only create UI in code (`Instance.new`, React or similar) if the user says they prefer that.
-
-- Use the Roblox Studio MCP tools to create and edit UI in StarterGui: inspect the existing tree, add ScreenGuis and elements, and take screenshots to check the result.
-- If no Roblox Studio MCP is connected, do not fall back to building UI in code. Tell the user to set it up using https://create.roblox.com/docs/studio/mcp, and continue with the code side (the screen module) meanwhile.
-- UI in StarterGui is saved in the place file, not on disk; Rojo does not sync it. Remind the user to save the place after UI changes.
-- Set `ResetOnSpawn` to false on each screen's ScreenGui in StarterGui (in Studio), so the screen keeps its state when the character respawns. Never change `ResetOnSpawn` from code: changing it on the PlayerGui copy makes Roblox add a second copy on the next respawn.
-
-```text
-src/client/Controllers/UIController/
-	init.luau
-	Types.luau
-	Screens/
-		<Name>.luau
-```
-
-- **Adding a screen:**
-  1. Create a ScreenGui in StarterGui named after the screen, with `ResetOnSpawn` off.
-  2. Add `Screens/<Name>.luau` using the template below.
-  3. Add `<Name> = require(script.Screens.<Name>)` to the `modules` table in `init.luau`.
-- **What `init.luau` does:**
-  - Creates each screen as soon as a ScreenGui with its name appears in PlayerGui (Roblox copies it from StarterGui when the character first spawns). There is no timeout; if it hasn't appeared after 15 seconds, it warns with the name it expects.
-  - If the ScreenGui is replaced (a respawn with `ResetOnSpawn` on), it destroys the old screen object and creates a new one for the new copy.
-  - Tracks which screens are open, closes other modals when a modal opens, and destroys everything in `Destroy`.
-- **API for other systems:** `UIController:Open(name)`, `UIController:Close(name)` and `UIController:IsOpen(name)`. Opening a screen that has not appeared yet does nothing.
-- **Screen contract** (`Types.luau`):
-  - A screen module returns `{ new = function(context, gui): Screen }`.
-  - The screen object has `Modal`, `StartsOpen`, `Open`, `Close` and `Destroy`.
-  - Non-modal screens (HUD, notifications) can be open together. Opening a modal screen (shop, settings) closes other modals.
-  - Screens may hold state because they are created objects. They own their connections through a Trove and clean them up in `Destroy`.
-- **What screens receive:** `context.Open` and `context.Close`. Screens never require each other; open another screen through `context.Open`. They use controllers by requiring them: from `Screens/<Name>.luau` that is `require(script.Parent.Parent.Parent.DataController)`.
-- **What screens may do:** send requests through `Packets` and display data from `DataController` or replicated attributes. They never decide outcomes.
-- **Finding elements:** look up authored elements by name inside `gui` and check their class (`IsA`) before use, so a renamed element fails visibly rather than erroring.
-- **Complex client logic** such as a placement preview goes in its own controller, which the screen requires.
-
-```lua
---!strict
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Trove = require(ReplicatedStorage.Packages.Trove)
-local DataController = require(script.Parent.Parent.Parent.DataController)
-local Types = require(script.Parent.Parent.Types)
-
-local Hud = {}
-
-function Hud.new(_context: Types.Context, gui: ScreenGui): Types.Screen
-	local trove = Trove.new()
-
-	trove:Add(DataController:Observe("Cash", function(cash: number?)
-		local label = gui:FindFirstChild("Cash", true)
-		if label and label:IsA("TextLabel") then
-			label.Text = if cash then string.format("%d", cash) else "..."
-		end
-	end))
-
-	return {
-		Modal = false,
-		StartsOpen = true,
-		Open = function(_self: Types.Screen)
-			gui.Enabled = true
-		end,
-		Close = function(_self: Types.Screen)
-			gui.Enabled = false
-		end,
-		Destroy = function(_self: Types.Screen)
-			trove:Destroy()
-		end,
-	}
-end
-
-return Hud
-```
+- UI code never decides outcomes. It sends requests through `Packets` and displays data from `DataController` or replicated attributes.
+- UI authored in StarterGui is saved in the place file, not on disk; Rojo does not sync it. Remind the user to save the place after changing it. The Roblox Studio MCP (https://create.roblox.com/docs/studio/mcp) can create, inspect and screenshot it.
+- Roblox copies StarterGui into PlayerGui when the character first spawns, so authored ScreenGuis may not exist when controllers start. Wait for them (`ChildAdded` or `WaitFor`) instead of assuming they are there.
+- Set `ResetOnSpawn` in Studio, never from code: changing it on the PlayerGui copy makes Roblox add a second copy on the next respawn. With it on, the ScreenGui is replaced on every respawn, so rebind to the new copy.
+- Look up authored elements by name and check their class (`IsA`) before use, so a renamed element fails visibly rather than erroring.
+- Own connections through a Trove and clean them up in `Destroy`.
 
 ### Adding a system
 
@@ -297,7 +232,7 @@ The matching packet in `Packets.luau` would be `GetCash = Packet("GetCash"):Resp
 
 ### Using other systems
 
-- Require other systems directly: `local DataService = require(script.Parent.DataService)` from a service, `require(script.Parent.Parent.DataService)` from a folder system's child module, `require(script.Parent.Parent.Parent.DataController)` from a UI screen. The module table is the running system, so every call is type-checked: a misspelt method or a wrong argument type fails `check.ps1`.
+- Require other systems directly: `local DataService = require(script.Parent.DataService)` from a service, `require(script.Parent.Parent.DataService)` from a folder system's child module. The module table is the running system, so every call is type-checked: a misspelt method or a wrong argument type fails `check.ps1`.
 - Call other systems only from `Start` onwards (and from handlers and callbacks), never at require time or in `Init`.
 - Registry order still matters: list each system after the systems it depends on, so they start first.
 - Dependencies must point one way. A require cycle fails `check.ps1` ("Cyclic module dependency") and errors in Roblox. If two systems need each other, give one a `Signal` (`ReplicatedStorage.Packages.Signal`) that the other connects to in `Start`, as `DataService.PlayerLoaded` does.
@@ -339,7 +274,7 @@ Shared packages are in `ReplicatedStorage.Packages`; server-only ones in `Server
 
 | Package | Use it for |
 | --- | --- |
-| `Trove` | Cleaning up connections, instances and threads owned by a system, screen or component. |
+| `Trove` | Cleaning up connections, instances and threads owned by a system or component. |
 | `Signal` | Custom events between systems. Also used by Packet for `OnServerEvent`/`OnClientEvent`. Prefer `Fire`; Packet uses `FireDeferred`. |
 | `Component` | Tag-driven behaviour; see Components. |
 | `Input` | Client input: `Input.Keyboard.new()`, `Input.Mouse.new()`, `Input.Gamepad.new()`, `Input.Touch.new()`, and `Input.PreferredInput.observe(callback)` to adapt UI to the current device. Create them in a controller's `Start` and `Destroy` them in `Destroy`. |
